@@ -21,6 +21,7 @@ help:
 	  'security-down        Stop identity and organization services and preserve data' \
 	  'security-check       Verify Keycloak login and organization access locally' \
 	  'profile-check        Verify provisioning and live profile membership checks' \
+	  'shipping-client-check Verify scoped client credentials and collaboration decisions' \
 	  'up                   Build and start the full Compose development stack' \
 	  'run-service          Build and run the service on the host' \
 	  'observability-check  Verify metrics, logs, traces, correlation and provisioning'
@@ -63,9 +64,9 @@ observability-check:
 	python3 scripts/observability-check.py
 
 SECURITY_COMPOSE = $(COMPOSE) -f compose.yaml -f compose.security.yaml
-SECURITY_SETTINGS = MARITIME_PROFILE_DB_PASSWORD MARITIME_ORGANIZATION_DB_PASSWORD MARITIME_KEYCLOAK_DB_PASSWORD MARITIME_KEYCLOAK_ADMIN_PASSWORD MARITIME_DEV_ADMIN_PASSWORD MARITIME_DEV_MEMBER_PASSWORD MARITIME_SERVICE_CLIENT_SECRET
+SECURITY_SETTINGS = MARITIME_SHIPPING_CLIENT_SECRET MARITIME_PROFILE_DB_PASSWORD MARITIME_ORGANIZATION_DB_PASSWORD MARITIME_KEYCLOAK_DB_PASSWORD MARITIME_KEYCLOAK_ADMIN_PASSWORD MARITIME_DEV_ADMIN_PASSWORD MARITIME_DEV_MEMBER_PASSWORD MARITIME_SERVICE_CLIENT_SECRET
 
-.PHONY: security-config security-up security-down
+.PHONY: security-config security-up security-down shipping-client-provision shipping-client-check
 
 security-config:
 	@umask 077; for key in $(SECURITY_SETTINGS); do \
@@ -74,10 +75,11 @@ security-config:
 	  fi; \
 	done
 
-security-up:
+security-up: security-config
 	$(COMPOSE) up -d $(INFRA)
 	$(SECURITY_COMPOSE) run --rm security-databases
 	$(SECURITY_COMPOSE) up -d --build keycloak organization user-profile
+	$(MAKE) shipping-client-provision
 
 security-down:
 	$(SECURITY_COMPOSE) stop user-profile organization keycloak
@@ -91,3 +93,10 @@ security-check:
 
 profile-check:
 	python3 scripts/security-check.py --profile
+
+
+shipping-client-provision:
+	$(SECURITY_COMPOSE) exec -T keycloak sh -s < scripts/provision-shipping-client.sh
+
+shipping-client-check:
+	python3 scripts/security-check.py --shipping-client

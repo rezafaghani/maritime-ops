@@ -44,9 +44,9 @@
   telemetry was observed in Prometheus, Loki, Tempo and Grafana.
 - **Implemented but not verified remotely:** The existing unit-only workflow covers
   all three reactor modules. The equivalent local package command passed.
-- **Remaining 2A:** Provision live shipping-line service credentials and verify the
-  internal collaboration decision against Keycloak. Add token caching and shared
-  security, then the gateway and shipping-line ownership migration and authorization.
+- **Remaining 2A:** Add a bounded service-token cache and shared security, then the
+  gateway and shipping-line ownership migration and authorization. The confidential
+  client already passed a live collaboration decision against the existing realm.
 - **Not implemented:** Phase 2B through 2F. See the exit checks above and the
   [implementation checkpoint](docs/development/implementation-status.md).
 

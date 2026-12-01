@@ -5,6 +5,7 @@ import json
 import secrets
 import sys
 import time
+from uuid import uuid4
 from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
 from http.cookiejar import CookieJar, DefaultCookiePolicy
@@ -46,7 +47,8 @@ def options():
     settings = {}
     for line in Path(".env").read_text().splitlines():
         key, separator, value = line.partition("=")
-        if separator and key in {"MARITIME_DEV_ADMIN_PASSWORD", "MARITIME_DEV_MEMBER_PASSWORD"}:
+        if separator and key in {"MARITIME_DEV_ADMIN_PASSWORD", "MARITIME_DEV_MEMBER_PASSWORD",
+                                 "MARITIME_SHIPPING_CLIENT_SECRET", "MARITIME_SERVICE_CLIENT_SECRET"}:
             settings[key] = value
     return settings
 
@@ -88,11 +90,13 @@ def login(username, password):
         return json.load(response)["access_token"]
 
 
-def api(method, path, status, token=None, payload=None, *, base=API, trace_id=None):
+def api(method, path, status, token=None, payload=None, *, base=API, trace_id=None, actor=None):
     expected = status if isinstance(status, tuple) else (status,)
     header = {"Content-Type": "application/json"}
     if token:
         header["Authorization"] = "Bearer " + token
+    if actor:
+        header["X-Maritime-Actor-Token"] = actor
     if trace_id:
         header["traceparent"] = f"00-{trace_id}-{secrets.token_hex(8)}-01"
     data = json.dumps(payload).encode() if payload is not None else None
@@ -111,7 +115,19 @@ def subject_of(token):
     return json.loads(base64.urlsafe_b64decode(claims + "=" * (-len(claims) % 4)))["sub"]
 
 
-def check_collaboration(admin, member, organization, root, now):
+def client_token(client, secret, expected=200):
+    body = urlencode({"grant_type": "client_credentials", "client_id": client, "client_secret": secret}).encode()
+    try:
+        with build_opener().open(OIDC + "/token", body, timeout=10) as response:
+            if response.status != expected:
+                raise RuntimeError(f"Unexpected token response for {client}.")
+            return json.load(response)["access_token"]
+    except HTTPError as error:
+        if error.code != expected:
+            raise RuntimeError(f"Unexpected token response for {client}: {error.code}.") from None
+
+
+def check_collaboration(admin, member, organization, root, now, shipping_client=False):
     target = api("POST", "", 201, admin,
                  {"name": "Synthetic Grant Recipient " + secrets.token_hex(4), "type": "SHIPPING_LINE"})
     invitation = api("POST", root + "/members", 201, admin, {
@@ -132,14 +148,39 @@ def check_collaboration(admin, member, organization, root, now):
     if grant["grantor"] != organization["id"] or grant["status"] != "ACTIVE":
         raise RuntimeError("Unexpected collaboration grant scope or state.")
     grant_path = grants + "/" + grant["id"]
+    if shipping_client:
+        config = options()
+        client_token("maritime-shipping-line", secrets.token_hex(32), 401)
+        service = client_token("maritime-shipping-line", config["MARITIME_SHIPPING_CLIENT_SECRET"])
+        wrong_audience = client_token("maritime-service-dev", config["MARITIME_SERVICE_CLIENT_SECRET"])
+        recipient = "/" + target["id"] + "/members"
+        enrolled = api("POST", recipient, 201, admin, {
+            "subject": subject_of(member), "role": "CUSTOMER",
+            "validFrom": request["validFrom"], "validUntil": request["validUntil"],
+        })
+        api("POST", recipient + "/" + enrolled["id"] + "/accept", 200, member)
+        decision = "http://127.0.0.1:8082/internal/v1/collaboration/decision"
+        scope = {"grantor": organization["id"], "recipient": target["id"],
+                 "permission": request["permission"], "resourceType": request["resourceType"],
+                 "resourceId": str(uuid4())}
+        api("POST", "", 403, wrong_audience, scope, base=decision, actor=member)
+        api("POST", "", 403, member, scope, base=decision, actor=member)
+        api("GET", "", 403, service)
+        if api("POST", "", 200, service, scope, base=decision, actor=member) != {"allowed": True}:
+            raise RuntimeError("The live service token could not resolve the valid collaboration grant.")
     api("DELETE", grant_path, 204, admin)
+    if shipping_client:
+        if api("POST", "", 200, service, scope, base=decision, actor=member) != {"allowed": False}:
+            raise RuntimeError("The revoked grant still authorized the live service token.")
+        api("DELETE", recipient + "/" + enrolled["id"], 204, admin)
+        print("PASS client credentials, invalid secret, wrong audience, and live collaboration decision")
     if api("GET", grant_path, 200, admin)["status"] != "REVOKED":
         raise RuntimeError("The collaboration grant was not revoked.")
     api("DELETE", path, 204, admin)
     print("PASS live collaboration creation, scope and revocation")
 
 
-def run(check_profile=False, check_grants=False):
+def run(check_profile=False, check_grants=False, shipping_client=False):
     deadline = time.monotonic() + 90
     while True:
         try:
@@ -184,8 +225,8 @@ def run(check_profile=False, check_grants=False):
         }, base=PROFILE, trace_id=trace_id)
         if prefs["defaultOrganization"] != organization["id"]:
             raise RuntimeError("Profile did not save its authorized default organization.")
-    if check_grants:
-        check_collaboration(admin, member, organization, root, now)
+    if check_grants or shipping_client:
+        check_collaboration(admin, member, organization, root, now, shipping_client)
     api("POST", root + "/suspend", 200, admin)
     api("GET", root + "/access", 404, member)
     api("POST", root + "/activate", 200, admin)
@@ -203,6 +244,7 @@ def run(check_profile=False, check_grants=False):
 
 if __name__ == "__main__":
     try:
-        run(check_profile="--profile" in sys.argv, check_grants="--grants" in sys.argv)
+        run(check_profile="--profile" in sys.argv, check_grants="--grants" in sys.argv,
+            shipping_client="--shipping-client" in sys.argv)
     except (RuntimeError, URLError, KeyError) as error:
         sys.exit(f"FAIL {error}")

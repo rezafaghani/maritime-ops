@@ -2,8 +2,8 @@
 
 ## Checkpoint
 
-Phase 2A is in progress. This checkpoint includes user profiles and organization
-collaboration grants. Phase 2B is gated on completion of Phase 2A security.
+Phase 2A is in progress. This checkpoint includes user profiles, organization
+collaboration grants and scoped Keycloak client credentials. Phase 2B is gated on completion of Phase 2A security.
 
 | Service | Database | Public business routes | Reactor package | Unit tests | Local integration tests |
 | --- | --- | --- | --- | ---: | ---: |
@@ -32,7 +32,7 @@ Profile and organization images were built and tested locally under Podman.
   rule evaluated successfully. This was an evaluation check, with alert firing left
   for a targeted resilience test.
 - The exact unit-only Maven package lifecycle passed locally for all three modules.
-  No remote workflow was started. No isolated OpenAPI contract or resilience suite
+  The maintainer confirmed the GitHub Actions Java-version fix worked. No isolated OpenAPI contract or resilience suite
   was executed this checkpoint.
 
 JaCoCo unit-only coverage was measured independently of Failsafe. Whole-module
@@ -52,8 +52,13 @@ uses one PostgreSQL statement for the grant, organization and membership snapsho
 See [profile ownership](../security/user-profiles.md) and
 [collaboration authorization](../security/organizations.md).
 
-The internal decision tests use signed test JWTs. Live Keycloak client credentials
-for `maritime-shipping-line` and actual downstream enforcement remain pending. No
+The internal decision tests cover missing roles with signed test JWTs. The local
+client-credentials smoke test used the real Keycloak shipping-line client to grant
+access, then denied the same token after revocation. Wrong client credentials and
+the wrong client audience were rejected. Existing-realm provisioning was rerun
+without changing the client secret or resetting PostgreSQL. A disposable fresh realm
+issued a token with just the intended audience and role. Actual downstream
+shipping-line enforcement remains pending. No
 environmental blocker prevented the verified checkpoint. Kafka topics, event
 producers and consumers, outbox, audit, maritime infrastructure and fleet services,
 full-platform E2E and resilience suites, and Kubernetes remain unimplemented.
@@ -66,6 +71,7 @@ make test-integration
 make security-config
 make COMPOSE=podman-compose security-up
 python3 scripts/security-check.py --profile --grants
+make shipping-client-check
 python3 scripts/observability-check.py --profile-trace "$TRACE_ID"
 ```
 
@@ -73,9 +79,8 @@ Set `TRACE_ID` to the trace printed by the smoke check. For rootless Podman conf
 the socket as described in [testing](testing.md). The profile Scalar UI is on port
 8083, the organization UI on port 8082, and Grafana on port 3000.
 
-**Next task:** Provision a dedicated confidential `maritime-shipping-line` Keycloak
-client with an independent secret and role `ORG_AUTHORIZATION_READER` scoped to
-audience `maritime-organization-internal`. Support both fresh and existing local
-realms without resets. Verify invalid credentials, wrong audience, missing role and
-valid client credentials against the internal decision endpoint before adding the
-bounded token cache, shared security, gateway and tenant-scoped shipping-line migration.
+**Next task:** Implement a bounded, expiry-aware client-credentials token cache for
+the shipping-line service and an instrumented collaboration decision client. Keep
+the service bearer and delegated actor token separate, fail closed on upstream
+errors, and verify refresh and concurrency before routing shipping-line requests.
+Shared security, the gateway and tenant-scoped shipping-line migration follow.

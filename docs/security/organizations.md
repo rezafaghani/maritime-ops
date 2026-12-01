@@ -90,5 +90,18 @@ must check each protected request and handle transport errors by denying access.
 
 Creation and revocation retain subject IDs and timestamps. Publication of collaboration
 grant lifecycle events and a transactional outbox belongs to Phase 2B. The internal
-route is reserved for the confidential shipping-line client. Existing development realms
-still require that client to be provisioned before live calls can succeed.
+route is reserved for the confidential shipping-line client.
+
+Run `make security-up` to provision the local client after Keycloak starts. For a
+running stack whose Keycloak container already has the generated secret, rerun
+`make shipping-client-provision`. The client is configured with only the internal
+audience and the authorization reader role. Re-running provisioning preserves its
+existing secret. The fresh realm and existing development realms use the same
+provisioning path. The default local bootstrap account performs the setup, and the
+shipping-line client itself has no realm administration privileges.
+
+Run `make shipping-client-check` to exercise a real client-credentials token, reject
+invalid credentials and a token from the general development client, and verify
+access before and after the same grant is revoked. This check creates synthetic
+organizations. The shipping-line service will use this endpoint after the token
+client and tenant enforcement are added.
