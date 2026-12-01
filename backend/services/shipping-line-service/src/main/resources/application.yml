@@ -1,0 +1,51 @@
+server:
+  address: 127.0.0.1
+  shutdown: graceful
+  error:
+    include-message: never
+    include-stacktrace: never
+spring:
+  application:
+    name: shipping-line-service
+  datasource:
+    url: ${MARITIME_DB_URL:jdbc:postgresql://127.0.0.1:5432/shipping_line}
+    username: ${MARITIME_DB_USER:shipping_line}
+    password: ${MARITIME_DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  mvc:
+    problemdetails:
+      enabled: true
+logging:
+  structured:
+    format:
+      console: logstash
+      file: logstash
+    json:
+      add:
+        service: shipping-line-service
+        environment: local
+        applicationVersion: '0.1.0-SNAPSHOT'
+  level:
+    org.hibernate.orm.jdbc.error: "OFF"
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  tracing:
+    sampling:
+      probability: 1.0
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${MARITIME_OTLP_TRACES_URL:http://127.0.0.1:4318/v1/traces}

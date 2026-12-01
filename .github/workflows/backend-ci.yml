@@ -1,0 +1,37 @@
+name: Backend build and unit tests
+on:
+  push:
+    paths: ['backend/**', 'contracts/openapi/**', '.github/workflows/backend-ci.yml']
+  pull_request:
+    paths: ['backend/**', 'contracts/openapi/**', '.github/workflows/backend-ci.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v5.0.0
+      - uses: actions/setup-java@v5.0.0
+        with:
+          distribution: temurin
+          java-version: '25.0.5+8'
+          cache: maven
+          cache-dependency-path: backend/**/pom.xml
+      - run: ./mvnw --batch-mode --no-transfer-progress package
+      - uses: actions/upload-artifact@v4.6.2
+        if: always()
+        with:
+          name: backend-unit-reports
+          path: |
+            backend/**/target/surefire-reports/
+            backend/**/target/site/jacoco/

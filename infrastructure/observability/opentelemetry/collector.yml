@@ -1,0 +1,38 @@
+extensions:
+  file_storage:
+    directory: /var/lib/otel
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+  filelog:
+    include: [/app/logs/shipping-line.log, /app/logs/shipping-line.log.*]
+    exclude: [/app/logs/*.gz]
+    start_at: beginning
+    storage: file_storage
+    operators:
+      - type: add
+        field: resource["service.name"]
+        value: shipping-line-service
+processors:
+  batch:
+    timeout: 1s
+exporters:
+  otlp/tempo:
+    endpoint: tempo:4317
+    tls:
+      insecure: true
+  otlphttp/loki:
+    endpoint: http://loki:3100/otlp
+service:
+  extensions: [file_storage]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlp/tempo]
+    logs:
+      receivers: [filelog]
+      processors: [batch]
+      exporters: [otlphttp/loki]

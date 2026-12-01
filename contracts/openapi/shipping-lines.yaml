@@ -1,0 +1,202 @@
+openapi: 3.1.0
+info:
+  title: MaritimeOps Shipping Lines
+  version: 1.0.0
+  description: Local, unauthenticated shipping-line registry. Use synthetic data only.
+servers:
+  - url: /
+paths:
+  /api/v1/shipping-lines:
+    post:
+      operationId: registerShippingLine
+      summary: Register an active shipping line with a registry-wide unique code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Registration'
+      responses:
+        '201':
+          description: Shipping line created
+          headers:
+            Location:
+              schema: {type: string, format: uri-reference}
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShippingLine'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+    get:
+      operationId: listShippingLines
+      summary: List shipping lines in ascending code order
+      parameters:
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 0, maximum: 1000000, default: 0}
+        - name: size
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200':
+          description: Registry page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShippingLinePage'
+        '400':
+          $ref: '#/components/responses/Problem'
+  /api/v1/shipping-lines/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getShippingLine
+      responses:
+        '200':
+          $ref: '#/components/responses/ShippingLine'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: updateShippingLine
+      summary: Replace the editable profile, clearing omitted contacts
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Profile'
+      responses:
+        '200':
+          $ref: '#/components/responses/ShippingLine'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '412':
+          $ref: '#/components/responses/Problem'
+        '428':
+          $ref: '#/components/responses/Problem'
+  /api/v1/shipping-lines/{id}/status:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/IfMatch'
+    put:
+      operationId: setShippingLineStatus
+      summary: Activate or deactivate a shipping line
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  $ref: '#/components/schemas/Status'
+      responses:
+        '200':
+          $ref: '#/components/responses/ShippingLine'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '412':
+          $ref: '#/components/responses/Problem'
+        '428':
+          $ref: '#/components/responses/Problem'
+components:
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: One strong ETag from the current shipping-line representation.
+      schema: {type: string, pattern: '^"(0|[1-9][0-9]{0,18})"$'}
+  headers:
+    ETag:
+      description: Strong entity version
+      schema: {type: string}
+  responses:
+    ShippingLine:
+      description: Current shipping-line representation
+      headers:
+        ETag:
+          $ref: '#/components/headers/ETag'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ShippingLine'
+    Problem:
+      description: Request failed. Inspect status and detail.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Registration:
+      type: object
+      required: [code, profile]
+      properties:
+        code: {type: string, pattern: '^[A-Za-z0-9]{2,12}$'}
+        profile:
+          $ref: '#/components/schemas/Profile'
+    Profile:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 160, pattern: '\S'}
+        contactEmail: {type: [string, 'null'], format: email, maxLength: 254}
+        contactPhone: {type: [string, 'null'], pattern: '^[+0-9(). -]*$', maxLength: 32}
+    Status:
+      type: string
+      enum: [ACTIVE, INACTIVE]
+    ShippingLine:
+      type: object
+      required: [id, code, profile, status, version, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string, pattern: '^[A-Z0-9]{2,12}$'}
+        profile:
+          $ref: '#/components/schemas/Profile'
+        status:
+          $ref: '#/components/schemas/Status'
+        version: {type: integer, minimum: 0, format: int64}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    ShippingLinePage:
+      type: object
+      required: [items, page, size, totalElements]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShippingLine'
+        page: {type: integer, minimum: 0}
+        size: {type: integer, minimum: 1}
+        totalElements: {type: integer, minimum: 0, format: int64}
+    Problem:
+      type: object
+      required: [status]
+      properties:
+        type: {type: string, format: uri-reference}
+        title: {type: string}
+        detail: {type: string}
+        instance: {type: string, format: uri-reference}
+        status: {type: integer}
+        invalidFields:
+          type: array
+          items: {type: string}
