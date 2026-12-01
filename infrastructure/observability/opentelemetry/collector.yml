@@ -15,6 +15,24 @@ receivers:
       - type: add
         field: resource["service.name"]
         value: shipping-line-service
+  filelog/organization:
+    include: [/app/organization-logs/organization.log, /app/organization-logs/organization.log.*]
+    exclude: [/app/organization-logs/*.gz]
+    start_at: beginning
+    storage: file_storage
+    operators:
+      - type: add
+        field: resource["service.name"]
+        value: organization-service
+  filelog/profile:
+    include: [/app/profile-logs/user-profile.log, /app/profile-logs/user-profile.log.*]
+    exclude: [/app/profile-logs/*.gz]
+    start_at: beginning
+    storage: file_storage
+    operators:
+      - type: add
+        field: resource["service.name"]
+        value: user-profile-service
 processors:
   batch:
     timeout: 1s
@@ -33,6 +51,6 @@ service:
       processors: [batch]
       exporters: [otlp/tempo]
     logs:
-      receivers: [filelog]
+      receivers: [filelog, filelog/organization, filelog/profile]
       processors: [batch]
       exporters: [otlphttp/loki]

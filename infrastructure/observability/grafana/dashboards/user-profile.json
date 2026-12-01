@@ -1,0 +1,49 @@
+{
+  "uid": "maritime-user-profile",
+  "title": "MaritimeOps User Profiles",
+  "schemaVersion": 39,
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Profiles provisioned",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "maritime_user_profile_provisioned_total"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Membership lookup failures",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "increase(http_server_requests_seconds_count{job=\"user-profile-service\",uri=\"/api/v1/users/me/preferences\",status=\"503\"}[5m])"
+        }
+      ]
+    }
+  ]
+}

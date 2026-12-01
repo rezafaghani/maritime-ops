@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed for Phase 3
+Accepted for Phase 2B
 
 ## Context
 

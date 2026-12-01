@@ -24,17 +24,42 @@
   and idempotency keys are outside the implemented local registry. Resolve tenant ownership
   and external carrier identifiers before moving beyond synthetic data.
 
+## Phase 2 — Core maritime services and security
+
+| Increment | Exit check |
+| --- | --- |
+| 2A | Verify Phase 1, establish Keycloak and organization membership, then add user profiles, a gateway and tenant-scoped shipping-line commands. |
+| 2B | Deliver a transactional outbox with Kafka, replay-safe audit ingestion and failure recovery tests. |
+| 2C | Deliver reference data, ports, terminals and berths, including berth compatibility. |
+| 2D | Deliver vessel, fleet and versioned route workflows and projections. |
+| 2E | Verify local cross-service workflows, synthetic seed data, telemetry and resilience. |
+| 2F | Deploy independently packaged services with Helm to Kind and execute smoke tests. |
+
+### Current delivery checkpoint — Phase 2A in progress
+
+- **Implemented and verified:** Keycloak PKCE, organization membership, the independent
+  user-profile service, and collaboration grant management. Local integration tests
+  verified the internal collaboration decision with signed test tokens. Live Keycloak
+  smoke tests verified membership, profile preferences and grant management. Profile
+  telemetry was observed in Prometheus, Loki, Tempo and Grafana.
+- **Implemented but not verified remotely:** The existing unit-only workflow covers
+  all three reactor modules. The equivalent local package command passed.
+- **Remaining 2A:** Provision live shipping-line service credentials and verify the
+  internal collaboration decision against Keycloak. Add token caching and shared
+  security, then the gateway and shipping-line ownership migration and authorization.
+- **Not implemented:** Phase 2B through 2F. See the exit checks above and the
+  [implementation checkpoint](docs/development/implementation-status.md).
+
 ## Later milestones
 
 | Phase | Deliverable |
 | --- | --- |
-| 2 | Keycloak, gateway, organizations, resource authorization, shipping-line expansion, ports and vessels |
-| 3 | Kafka contracts, outbox, voyages, port calls and berth allocation |
+| 3 | Voyages, port calls and berth allocation |
 | 4 | Angular operations web application |
 | 5 | Cargo, containers, terminal, gate, bookings and notifications |
 | 6 | JavaFX operational workstation |
 | 7 | Android handheld with offline operation and reconciliation |
-| 8 | Kind and Helm, CloudNativePG, Strimzi and deployable observability |
+| 8 | Production-oriented Kubernetes, CloudNativePG, Strimzi and deployable observability |
 | 9 | Simulators, complete workflows, local load and resilience validation |
 | 10 | Backup and recovery validation, scaling, security and operations hardening |
 | 11 | Flutter customer application, subject to explicit approval |

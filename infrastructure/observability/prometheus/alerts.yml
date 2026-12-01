@@ -26,3 +26,12 @@ groups:
           severity: warning
         annotations:
           summary: Mean shipping-line API latency exceeds 500 ms
+  - name: user-profile-service
+    rules:
+      - alert: UserProfileMembershipUnavailable
+        expr: sum(increase(http_server_requests_seconds_count{job="user-profile-service",uri="/api/v1/users/me/preferences",status="503"}[5m])) >= 3
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: User profiles repeatedly failed to resolve live organization membership

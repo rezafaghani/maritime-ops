@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed for Phase 8
+Accepted for Phase 2F local foundation and Phase 8 production-oriented deployment
 
 ## Context
 

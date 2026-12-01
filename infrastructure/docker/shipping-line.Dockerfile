@@ -2,7 +2,7 @@ FROM docker.io/library/eclipse-temurin:25.0.5_8-jdk AS build
 WORKDIR /workspace
 COPY backend/ backend/
 COPY contracts/openapi/ contracts/openapi/
-RUN backend/mvnw -B -f backend/pom.xml package -DskipTests
+RUN backend/mvnw -B -f backend/pom.xml -pl services/shipping-line-service package -DskipTests
 
 FROM docker.io/library/eclipse-temurin:25.0.5_8-jre
 LABEL org.opencontainers.image.title="MaritimeOps Shipping Line Service" \

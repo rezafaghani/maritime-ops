@@ -1,0 +1,47 @@
+server:
+  address: 127.0.0.1
+  port: 8082
+  shutdown: graceful
+spring:
+  application:
+    name: organization-service
+  datasource:
+    url: ${MARITIME_ORGANIZATION_DB_URL:jdbc:postgresql://127.0.0.1:5432/maritime_organization}
+    username: ${MARITIME_ORGANIZATION_DB_USER:maritime_organization}
+    password: ${MARITIME_ORGANIZATION_DB_PASSWORD}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${MARITIME_ISSUER:http://127.0.0.1:8180/realms/maritime-ops}
+          jwk-set-uri: ${MARITIME_JWKS:http://127.0.0.1:8180/realms/maritime-ops/protocol/openid-connect/certs}
+          audiences: maritime-api,maritime-organization-internal
+  mvc:
+    problemdetails:
+      enabled: true
+logging:
+  structured:
+    format:
+      console: logstash
+      file: logstash
+    json:
+      add:
+        service: organization-service
+        environment: ${MARITIME_ENVIRONMENT:local}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  tracing:
+    sampling:
+      probability: ${MARITIME_TRACE_SAMPLE_RATE:1.0}
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${MARITIME_OTLP_TRACES_URL:http://127.0.0.1:4318/v1/traces}

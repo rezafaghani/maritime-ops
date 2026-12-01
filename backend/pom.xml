@@ -18,5 +18,7 @@
     </properties>
     <modules>
         <module>services/shipping-line-service</module>
+        <module>services/organization-service</module>
+        <module>services/user-profile-service</module>
     </modules>
 </project>

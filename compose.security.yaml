@@ -1,0 +1,74 @@
+services:
+  security-databases:
+    image: docker.io/library/postgres:18.1-alpine
+    environment:
+      PGHOST: postgres
+      PGUSER: shipping_line
+      PGDATABASE: postgres
+      MARITIME_PROFILE_DB_PASSWORD: ${MARITIME_PROFILE_DB_PASSWORD:?Run make security-config}
+      PGPASSWORD: ${MARITIME_DB_PASSWORD:?Set a local database password in .env}
+      MARITIME_ORGANIZATION_DB_PASSWORD: ${MARITIME_ORGANIZATION_DB_PASSWORD:?Run make security-config}
+      MARITIME_KEYCLOAK_DB_PASSWORD: ${MARITIME_KEYCLOAK_DB_PASSWORD:?Run make security-config}
+    entrypoint: ["psql", "-X", "-f", "/provision/security.sql"]
+    volumes:
+      - ./infrastructure/postgresql/security.sql:/provision/security.sql:ro,Z
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_HOSTNAME: http://127.0.0.1:8180
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/maritime_keycloak
+      KC_DB_USERNAME: maritime_keycloak
+      KC_DB_PASSWORD: ${MARITIME_KEYCLOAK_DB_PASSWORD:?Run make security-config}
+      KC_BOOTSTRAP_ADMIN_USERNAME: maritime-local-admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${MARITIME_KEYCLOAK_ADMIN_PASSWORD:?Run make security-config}
+      MARITIME_DEV_ADMIN_PASSWORD: ${MARITIME_DEV_ADMIN_PASSWORD:?Run make security-config}
+      MARITIME_DEV_MEMBER_PASSWORD: ${MARITIME_DEV_MEMBER_PASSWORD:?Run make security-config}
+      MARITIME_SERVICE_CLIENT_SECRET: ${MARITIME_SERVICE_CLIENT_SECRET:?Run make security-config}
+    ports:
+      - "127.0.0.1:8180:8080"
+    volumes:
+      - ./infrastructure/keycloak/maritime-ops-realm.json:/opt/keycloak/data/import/maritime-ops-realm.json:ro,Z
+
+  organization:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/organization.Dockerfile
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      MARITIME_ORGANIZATION_DB_URL: jdbc:postgresql://postgres:5432/maritime_organization
+      MARITIME_ORGANIZATION_DB_PASSWORD: ${MARITIME_ORGANIZATION_DB_PASSWORD:?Run make security-config}
+      MARITIME_JWKS: http://keycloak:8080/realms/maritime-ops/protocol/openid-connect/certs
+      MARITIME_OTLP_TRACES_URL: http://collector:4318/v1/traces
+      LOGGING_FILE_NAME: /app/logs/organization.log
+    ports:
+      - "127.0.0.1:8082:8082"
+    volumes:
+      - organization-logs:/app/logs
+    depends_on:
+      - keycloak
+
+  user-profile:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/user-profile.Dockerfile
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      MARITIME_PROFILE_DB_URL: jdbc:postgresql://postgres:5432/maritime_user_profile
+      MARITIME_PROFILE_DB_PASSWORD: ${MARITIME_PROFILE_DB_PASSWORD:?Run make security-config}
+      MARITIME_JWKS: http://keycloak:8080/realms/maritime-ops/protocol/openid-connect/certs
+      MARITIME_ORGANIZATION_URL: http://organization:8082
+      MARITIME_OTLP_TRACES_URL: http://collector:4318/v1/traces
+      LOGGING_FILE_NAME: /app/logs/user-profile.log
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=65 -XX:ActiveProcessorCount=2
+    ports:
+      - "127.0.0.1:8083:8083"
+    volumes:
+      - profile-logs:/app/logs
+    depends_on:
+      - organization

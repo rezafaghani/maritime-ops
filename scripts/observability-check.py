@@ -97,8 +97,48 @@ def run():
     print(f"Correlated trace ID {trace_id}")
 
 
+def check_profile(trace_id):
+    if len(trace_id) != 32 or any(ch not in "0123456789abcdef" for ch in trace_id):
+        raise RuntimeError("Supply the hexadecimal trace ID printed by make profile-check.")
+    business_metric = "maritime_user_profile_provisioned_total"
+    wait_for("Prometheus profile target and business metric",
+             lambda: metric('up{job="user-profile-service"} == 1') and metric(business_metric))
+
+    def profile_log():
+        response = call(LOKI + "/loki/api/v1/query_range",
+                        {"query": '{service_name="user-profile-service"} |= "' + trace_id + '"'})[2]
+        return any(json.loads(row[1]).get("traceId") == trace_id
+                   for stream in response["data"]["result"] for row in stream["values"])
+
+    def shared_trace():
+        trace = call(TEMPO + "/api/traces/" + trace_id, headers={"Accept": "application/json"})[2]
+        services = {attribute["value"].get("stringValue")
+                    for batch in trace.get("batches", []) for attribute in batch["resource"]["attributes"]
+                    if attribute["key"] == "service.name"}
+        return {"user-profile-service", "organization-service"} <= services
+
+    def dashboard():
+        charts = call(GRAFANA + "/api/dashboards/uid/maritime-user-profile")[2]["dashboard"]["panels"]
+        query = call(GRAFANA + "/api/datasources/proxy/uid/prometheus/api/v1/query",
+                     {"query": business_metric})[2]
+        return charts and query["data"]["result"]
+
+    def alert():
+        groups = call(PROMETHEUS + "/api/v1/rules")[2]["data"]["groups"]
+        return any(rule["name"] == "UserProfileMembershipUnavailable" and rule["health"] == "ok"
+                   for group in groups for rule in group["rules"])
+
+    wait_for("Loki profile log with matching trace ID", profile_log)
+    wait_for("Tempo trace crosses profile and organization services", shared_trace)
+    wait_for("Grafana profile dashboard and live metric", dashboard)
+    wait_for("Prometheus profile alert evaluation", alert)
+
+
 if __name__ == "__main__":
     try:
-        run()
+        if len(sys.argv) == 3 and sys.argv[1] == "--profile-trace":
+            check_profile(sys.argv[2])
+        else:
+            run()
     except (RuntimeError, URLError) as error:
         sys.exit(f"FAIL {error}")

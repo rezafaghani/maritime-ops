@@ -3,7 +3,7 @@
 MaritimeOps is an Apache-2.0 maritime logistics and port operations platform. Phase 1
 delivers one independently packaged microservice with its own PostgreSQL database.
 It registers shipping lines, retrieves and lists them, replaces profiles, and changes
-operational status.
+operational status. Phase 2A adds an optional Keycloak and organization membership stack.
 
 ## Local development on Linux
 
@@ -31,10 +31,22 @@ dependencies with `make infra-up`, export `MARITIME_DB_PASSWORD` from `.env`, an
 `make run-service` or launch `ShippingLineApplication`. Full Compose mode provides
 Prometheus service discovery and Collector log tailing for the containerized service.
 
+## Phase 2A identity and organization development
+
+After creating the base `.env`, run `make security-config`, `make security-up` and
+`make security-check`. This uses the existing PostgreSQL volume and provisions
+independent databases for Keycloak, organization-service and user-profile-service. Run
+`make profile-check` for the live profile authorization check. The legacy shipping-line
+registry remains loopback-only while tenant ownership and the secure gateway are pending.
+See the [authorization model and authenticated request example](docs/security/organizations.md).
+
 ## API and telemetry
 
 | Resource | URL |
 | --- | --- |
+| Keycloak local realm | http://127.0.0.1:8180/realms/maritime-ops |
+| User profile Scalar API reference | http://127.0.0.1:8083/scalar.html |
+| Organization Scalar API reference | http://127.0.0.1:8082/scalar.html |
 | Scalar interactive API reference | http://127.0.0.1:8080/scalar.html |
 | Raw OpenAPI 3.1 contract | http://127.0.0.1:8080/openapi/shipping-lines.yaml |
 | Shipping-line API | http://127.0.0.1:8080/api/v1/shipping-lines |
@@ -71,6 +83,5 @@ docker build -f infrastructure/docker/shipping-line.Dockerfile -t maritimeops/sh
 ```
 
 The service image uses a Java 25 JRE and runs as an unprivileged user. The architecture
-targets Kubernetes with Helm. Phase 8 adds the Kind deployment, operators and policy
-configuration. Keep the Phase 1 API and management endpoints local until the security
+targets Kubernetes with Helm. Phase 2F adds the local Kind and Helm foundation. Phase 8 adds production-oriented operators and policy configuration. Keep the Phase 1 API and management endpoints local until the security
 milestone is verified.

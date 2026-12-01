@@ -1,0 +1,251 @@
+openapi: 3.1.0
+info:
+  title: MaritimeOps Organizations
+  version: 1.0.0
+  description: Authoritative organization and membership registry.
+servers:
+  - url: /
+security:
+  - Bearer: []
+paths:
+  /api/v1/organizations:
+    get:
+      operationId: listOrganizations
+      summary: List organizations visible to the caller
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Stable page ordered by name and identifier
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Organization'}
+        '401': {description: Authentication required}
+    post:
+      operationId: registerOrganization
+      summary: Register an organization as a platform administrator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, type]
+              properties:
+                name: {$ref: '#/components/schemas/Name'}
+                type: {$ref: '#/components/schemas/Type'}
+      responses:
+        '201': {$ref: '#/components/responses/Organization'}
+        '400': {description: Invalid registration}
+        '401': {description: Authentication required}
+        '403': {description: Platform administrator required}
+  /api/v1/organizations/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      operationId: getOrganization
+      responses:
+        '200': {$ref: '#/components/responses/Organization'}
+        '404': {$ref: '#/components/responses/Unavailable'}
+    put:
+      operationId: renameOrganization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, version]
+              properties:
+                name: {$ref: '#/components/schemas/Name'}
+                version: {type: integer, minimum: 0}
+      responses:
+        '200': {$ref: '#/components/responses/Organization'}
+        '403': {description: Administrator required}
+        '404': {$ref: '#/components/responses/Unavailable'}
+        '409': {description: Stale version}
+  /api/v1/organizations/{id}/activate:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      operationId: activateOrganization
+      responses:
+        '200': {$ref: '#/components/responses/Organization'}
+        '403': {description: Platform administrator required}
+        '404': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/organizations/{id}/suspend:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      operationId: suspendOrganization
+      responses:
+        '200': {$ref: '#/components/responses/Organization'}
+        '403': {description: Platform administrator required}
+        '404': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/organizations/{id}/access:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      operationId: resolveOwnMembership
+      summary: Resolve the caller's current active role in this organization
+      responses:
+        '200': {$ref: '#/components/responses/Membership'}
+        '404': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/organizations/{id}/members:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      operationId: listOrganizationMembers
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Membership page
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Membership'}
+        '403': {description: Administrator required}
+        '404': {$ref: '#/components/responses/Unavailable'}
+    post:
+      operationId: inviteOrganizationMember
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Invitation'}
+      responses:
+        '201': {$ref: '#/components/responses/Membership'}
+        '400': {description: Invalid invitation}
+        '403': {description: Administrator required}
+        '404': {$ref: '#/components/responses/Unavailable'}
+        '409': {description: Duplicate invitation or suspended organization}
+  /api/v1/organizations/{id}/members/{memberId}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/MemberId'
+    delete:
+      operationId: revokeOrganizationMembership
+      responses:
+        '204': {description: Revoked}
+        '403': {description: Administrator required}
+        '404': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/organizations/{id}/members/{memberId}/accept:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/MemberId'
+    post:
+      operationId: acceptOrganizationInvitation
+      responses:
+        '200': {$ref: '#/components/responses/Membership'}
+        '404': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/organizations/{id}/collaboration-grants:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      operationId: createCollaborationGrant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GrantScope'}
+      responses:
+        '201': {$ref: '#/components/responses/CollaborationGrant'}
+        '400': {description: Invalid grant scope or validity period}
+        '404': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/organizations/{id}/collaboration-grants/{grantId}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - {name: grantId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getCollaborationGrant
+      responses:
+        '200': {$ref: '#/components/responses/CollaborationGrant'}
+        '404': {$ref: '#/components/responses/Unavailable'}
+    delete:
+      operationId: revokeCollaborationGrant
+      responses:
+        '204': {description: Revoked}
+        '404': {$ref: '#/components/responses/Unavailable'}
+components:
+  securitySchemes:
+    Bearer: {type: http, scheme: bearer, bearerFormat: JWT}
+  parameters:
+    Id: {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    MemberId: {name: memberId, in: path, required: true, schema: {type: string, format: uuid}}
+    Page: {name: page, in: query, schema: {type: integer, minimum: 0, maximum: 1000000, default: 0}}
+    Size: {name: size, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+  responses:
+    CollaborationGrant:
+      description: Collaboration grant with status and audit metadata
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/GrantScope'
+              - type: object
+                required: [id, grantor, status, createdBy, createdAt]
+                properties:
+                  id: {type: string, format: uuid}
+                  grantor: {type: string, format: uuid}
+                  status: {type: string, enum: [SCHEDULED, ACTIVE, REVOKED, EXPIRED]}
+                  createdBy: {type: string}
+                  createdAt: {type: string, format: date-time}
+                  revokedBy: {type: [string, 'null']}
+                  revokedAt: {type: [string, 'null'], format: date-time}
+    Organization:
+      description: Organization
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Organization'}
+    Membership:
+      description: Organization membership
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Membership'}
+    Unavailable:
+      description: Resource unavailable to the caller
+  schemas:
+    GrantScope:
+      type: object
+      required: [recipient, permission, resourceType, validFrom, validUntil]
+      properties:
+        recipient: {type: string, format: uuid}
+        permission: {const: VIEW_SHIPPING_LINE}
+        resourceType: {const: SHIPPING_LINE}
+        resourceId: {type: [string, 'null'], format: uuid}
+        validFrom: {type: string, format: date-time}
+        validUntil: {type: string, format: date-time}
+    Name: {type: string, pattern: '\S', minLength: 1, maxLength: 160}
+    Type:
+      type: string
+      enum: [SHIPPING_LINE, PORT_OPERATOR, TERMINAL_OPERATOR, LOGISTICS_PROVIDER, FREIGHT_FORWARDER, SHIPPING_AGENT, CUSTOMER]
+    Role:
+      type: string
+      enum: [ORGANIZATION_ADMIN, SHIPPING_LINE_ADMIN, PORT_ADMIN, TERMINAL_OPERATOR, FLEET_MANAGER, VESSEL_OPERATOR, LOGISTICS_COORDINATOR, GATE_OPERATOR, ORGANIZATION_AUDITOR, CUSTOMER]
+    Organization:
+      type: object
+      required: [id, name, type, active, version, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        name: {$ref: '#/components/schemas/Name'}
+        type: {$ref: '#/components/schemas/Type'}
+        active: {type: boolean}
+        version: {type: integer, minimum: 0}
+        createdAt: {type: string, format: date-time}
+    Invitation:
+      type: object
+      required: [subject, role, validFrom, validUntil]
+      properties:
+        subject: {type: string, minLength: 1, maxLength: 255}
+        role: {$ref: '#/components/schemas/Role'}
+        validFrom: {type: string, format: date-time}
+        validUntil: {type: string, format: date-time}
+    Membership:
+      allOf:
+        - $ref: '#/components/schemas/Invitation'
+        - type: object
+          required: [id, organizationId, status]
+          properties:
+            id: {type: string, format: uuid}
+            organizationId: {type: string, format: uuid}
+            status: {type: string, enum: [INVITED, ACTIVE, REVOKED]}

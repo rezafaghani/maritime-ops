@@ -1,0 +1,85 @@
+openapi: 3.1.0
+info:
+  title: MaritimeOps User Profiles
+  version: 1.0.0
+servers:
+  - url: /
+security:
+  - Bearer: []
+paths:
+  /api/v1/users/me:
+    get:
+      operationId: getOwnProfile
+      responses:
+        '200': {$ref: '#/components/responses/Profile'}
+        '404': {description: Profile missing}
+    put:
+      operationId: putOwnProfile
+      summary: Provision an active profile without a version or update with the current version
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [displayName, active]
+              properties:
+                displayName: {type: string, minLength: 1, maxLength: 120}
+                active: {type: boolean}
+                version: {type: [integer, 'null'], minimum: 0}
+      responses:
+        '200': {$ref: '#/components/responses/Profile'}
+        '400': {description: Invalid profile}
+        '409': {description: Stale version or conflicting provisioning request}
+  /api/v1/users/me/preferences:
+    get:
+      operationId: getOwnPreferences
+      responses:
+        '200': {$ref: '#/components/responses/Preferences'}
+        '404': {description: Active profile missing}
+        '503': {description: Current organization membership unavailable}
+    put:
+      operationId: putOwnPreferences
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Preferences'}
+      responses:
+        '200': {$ref: '#/components/responses/Preferences'}
+        '400': {description: Invalid preference}
+        '403': {description: Active membership required for the selected organization}
+        '404': {description: Active profile missing}
+        '409': {description: Stale version}
+        '503': {description: Current organization membership unavailable}
+components:
+  securitySchemes:
+    Bearer: {type: http, scheme: bearer, bearerFormat: JWT}
+  responses:
+    Profile:
+      description: Current profile
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [displayName, active, version]
+            properties:
+              displayName: {type: string}
+              active: {type: boolean}
+              version: {type: integer, minimum: 0}
+    Preferences:
+      description: Current preferences
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Preferences'}
+  schemas:
+    Preferences:
+      type: object
+      required: [language, timeZone, notificationsEnabled, theme, version]
+      properties:
+        language: {type: string, maxLength: 35, description: BCP 47 language tag}
+        timeZone: {type: string, maxLength: 64, description: IANA time zone}
+        defaultOrganization: {type: [string, 'null'], format: uuid}
+        notificationsEnabled: {type: boolean}
+        theme: {type: string, enum: [SYSTEM, LIGHT, DARK]}
+        version: {type: integer, minimum: 0}

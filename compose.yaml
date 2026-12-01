@@ -49,6 +49,8 @@ services:
     volumes:
       - ./infrastructure/observability/opentelemetry/collector.yml:/etc/otel/config.yml:ro,Z
       - shipping-logs:/app/logs:ro
+      - organization-logs:/app/organization-logs:ro
+      - profile-logs:/app/profile-logs:ro
       - log-checkpoints:/var/lib/otel
 
   loki:
@@ -87,4 +89,6 @@ services:
 volumes:
   postgres-data:
   shipping-logs:
+  organization-logs:
+  profile-logs:
   log-checkpoints:

@@ -1,12 +1,12 @@
 # MaritimeOps contributor and agent instructions
 
 MaritimeOps is an English-language, Apache-2.0 maritime operations monorepo. The current
-scope is Phase 1, the Linux-first local shipping-line slice. Update ROADMAP.md with verified outcomes
-and blockers. Obtain direction before advancing phases and propose an ADR for architectural changes.
+scope is Phase 2A, identity and organization authorization. Update ROADMAP.md with verified outcomes
+and blockers. Keep docs/development/implementation-status.md synchronized after each verified increment. Obtain direction before advancing phases and propose an ADR for architectural changes.
 
 - Use Java 25, Spring Boot and Maven Wrapper for services, PostgreSQL and Flyway for persistence,
   and Micrometer/OpenTelemetry for instrumentation. Future clients use Angular, JavaFX and
-  native Android Kotlin. Keycloak, Kafka and Kubernetes/Helm enter in later phases.
+  native Android Kotlin. Keycloak is introduced in Phase 2A, Kafka in Phase 2B and the local Kubernetes/Helm foundation in Phase 2F.
 - Keep domain rules independent of frameworks, use records for immutable values, and keep HTTP
   contracts, domain models and persistence separate where responsibilities differ.
 - Use pinned stable dependencies and build tools. Keep one database owner per service.
