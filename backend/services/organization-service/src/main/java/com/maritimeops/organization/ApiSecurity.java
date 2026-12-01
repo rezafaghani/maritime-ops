@@ -32,6 +32,7 @@ class ApiSecurity {
     }
 
     @Bean
+    @SuppressWarnings("unused") // Spring invokes this bean factory method.
     SecurityFilterChain api(HttpSecurity http) throws Exception {
         return http.csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
